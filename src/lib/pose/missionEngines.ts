@@ -24,24 +24,29 @@ const DANCE_TRACKED_JOINTS = [
   LANDMARK.RIGHT_WRIST,
   LANDMARK.LEFT_ELBOW,
   LANDMARK.RIGHT_ELBOW,
+  LANDMARK.LEFT_SHOULDER,
+  LANDMARK.RIGHT_SHOULDER,
 ] as const;
 
-export const DANCE_ACTIVE_ENERGY_THRESHOLD = 42;
-const DANCE_SAMPLE_WINDOW_MS = 100;
-const DANCE_JOINT_MIN_SPEED = 0.72;
-const DANCE_VELOCITY_DEADZONE = 0.62;
-const DANCE_VELOCITY_MAX_SPAN = 2.6;
+export const DANCE_ACTIVE_ENERGY_THRESHOLD = 55;
+const DANCE_SAMPLE_WINDOW_MS = 160;
+const DANCE_ARM_MIN_SPEED = 1.35;
+const DANCE_SHOULDER_MIN_SPEED = 0.35;
+const DANCE_VELOCITY_DEADZONE = 1.2;
+const DANCE_VELOCITY_MAX_SPAN = 3.5;
 
 export class DanceMissionEngine implements MissionEngine {
   private readonly targetSeconds: number;
   private remainingSeconds: number;
   private anchorRelative: Map<number, { rx: number; ry: number }> | null = null;
+  private anchorShoulderY: number | null = null;
   private anchorTimestampMs: number | null = null;
   private lastTickTimestampMs: number | null = null;
   private smoothedEnergy = 0;
   private lastActiveAtMs = -Infinity;
   private completed = false;
   private isMoving = false;
+  private oneHandOnly = false;
   private hasPose = false;
 
   constructor(targetSeconds: number) {
@@ -57,8 +62,10 @@ export class DanceMissionEngine implements MissionEngine {
     if (!landmarks) {
       this.hasPose = false;
       this.isMoving = false;
-      this.smoothedEnergy = Math.max(0, this.smoothedEnergy * 0.6);
+      this.oneHandOnly = false;
+      this.smoothedEnergy = Math.max(0, this.smoothedEnergy * 0.5);
       this.anchorRelative = null;
+      this.anchorShoulderY = null;
       this.anchorTimestampMs = null;
       this.lastTickTimestampMs = timestampMs;
       return this.getSnapshot();
@@ -79,6 +86,11 @@ export class DanceMissionEngine implements MissionEngine {
       }
     }
 
+    const ls = landmarks[LANDMARK.LEFT_SHOULDER];
+    const rs = landmarks[LANDMARK.RIGHT_SHOULDER];
+    const currentShoulderY =
+      isVisible(ls, 0.4) && isVisible(rs, 0.4) ? (ls!.y + rs!.y) / 2 : null;
+
     const tickDtSec =
       this.lastTickTimestampMs !== null
         ? Math.max(0, Math.min(0.5, (timestampMs - this.lastTickTimestampMs) / 1000))
@@ -87,40 +99,60 @@ export class DanceMissionEngine implements MissionEngine {
 
     if (!this.anchorRelative || this.anchorTimestampMs === null) {
       this.anchorRelative = currentRelative;
+      this.anchorShoulderY = currentShoulderY;
       this.anchorTimestampMs = timestampMs;
       return this.getSnapshot();
     }
 
     const windowMs = timestampMs - this.anchorTimestampMs;
     if (windowMs >= DANCE_SAMPLE_WINDOW_MS) {
-      const windowSec = Math.max(0.08, Math.min(0.6, windowMs / 1000));
-      let activeJointCount = 0;
-      let totalSpeed = 0;
+      const windowSec = Math.max(0.12, Math.min(0.6, windowMs / 1000));
+      const speedOf = (idx: number): number => {
+        const curr = currentRelative.get(idx);
+        const prev = this.anchorRelative?.get(idx);
+        if (!curr || !prev) return 0;
+        return Math.hypot(curr.rx - prev.rx, curr.ry - prev.ry) / windowSec;
+      };
 
-      for (const [idx, curr] of currentRelative.entries()) {
-        const prev = this.anchorRelative.get(idx);
-        if (!prev) continue;
-        const speed = Math.hypot(curr.rx - prev.rx, curr.ry - prev.ry) / windowSec;
-        if (speed > DANCE_JOINT_MIN_SPEED) {
-          activeJointCount += 1;
-          totalSpeed += speed;
-        }
-      }
+      const lwSpeed = speedOf(LANDMARK.LEFT_WRIST);
+      const leSpeed = speedOf(LANDMARK.LEFT_ELBOW);
+      const rwSpeed = speedOf(LANDMARK.RIGHT_WRIST);
+      const reSpeed = speedOf(LANDMARK.RIGHT_ELBOW);
 
-      // Require at least 2 upper-body joints moving together so small single-hand twitches are ignored.
-      const velocity =
-        activeJointCount >= 2 ? totalSpeed / Math.max(2, currentRelative.size) : 0;
+      const leftArmActive = lwSpeed > DANCE_ARM_MIN_SPEED || leSpeed > DANCE_ARM_MIN_SPEED;
+      const rightArmActive = rwSpeed > DANCE_ARM_MIN_SPEED || reSpeed > DANCE_ARM_MIN_SPEED;
+
+      const armActiveCount = [lwSpeed, leSpeed, rwSpeed, reSpeed].filter(
+        (s) => s > DANCE_ARM_MIN_SPEED,
+      ).length;
+
+      const shoulderBounceSpeed =
+        currentShoulderY !== null && this.anchorShoulderY !== null
+          ? Math.abs(currentShoulderY - this.anchorShoulderY) / shoulderWidth / windowSec
+          : 0;
+      const bodyBounceActive = shoulderBounceSpeed > DANCE_SHOULDER_MIN_SPEED;
+
+      this.oneHandOnly = (leftArmActive !== rightArmActive) && !bodyBounceActive;
+
+      // Require BOTH left & right arms moving plus at least 3 active arm joints (or body bounce).
+      const qualifiesAsDance =
+        leftArmActive && rightArmActive && (armActiveCount >= 3 || bodyBounceActive);
+
+      const combinedVelocity = qualifiesAsDance
+        ? (lwSpeed + leSpeed + rwSpeed + reSpeed) / 4 + shoulderBounceSpeed * 0.6
+        : 0;
 
       const normalizedEnergy = Math.min(
         100,
-        Math.max(0, ((velocity - DANCE_VELOCITY_DEADZONE) / DANCE_VELOCITY_MAX_SPAN) * 100),
+        Math.max(0, ((combinedVelocity - DANCE_VELOCITY_DEADZONE) / DANCE_VELOCITY_MAX_SPAN) * 100),
       );
       this.smoothedEnergy =
         normalizedEnergy > this.smoothedEnergy
-          ? this.smoothedEnergy * 0.45 + normalizedEnergy * 0.55
-          : this.smoothedEnergy * 0.65 + normalizedEnergy * 0.35;
+          ? this.smoothedEnergy * 0.4 + normalizedEnergy * 0.6
+          : this.smoothedEnergy * 0.55 + normalizedEnergy * 0.45;
 
       this.anchorRelative = currentRelative;
+      this.anchorShoulderY = currentShoulderY;
       this.anchorTimestampMs = timestampMs;
     }
 
@@ -129,8 +161,8 @@ export class DanceMissionEngine implements MissionEngine {
       this.lastActiveAtMs = timestampMs;
     }
 
-    const withinGrace = timestampMs - this.lastActiveAtMs <= 260;
-    this.isMoving = movingNow || (withinGrace && this.smoothedEnergy >= 32);
+    const withinGrace = timestampMs - this.lastActiveAtMs <= 180;
+    this.isMoving = movingNow || (withinGrace && this.smoothedEnergy >= 42);
 
     if (this.isMoving && tickDtSec > 0) {
       this.remainingSeconds = Math.max(0, this.remainingSeconds - tickDtSec);
@@ -147,7 +179,7 @@ export class DanceMissionEngine implements MissionEngine {
     const remainingRounded = Math.ceil(this.remainingSeconds);
     const doneSeconds = Math.max(0, this.targetSeconds - this.remainingSeconds);
 
-    let statusMessage = 'Goyang dulu bos! Gerakkan tangan dan badanmu.';
+    let statusMessage = 'Goyang dulu bos! Gerakkan kedua tangan dan badanmu.';
     if (this.completed) {
       statusMessage = 'Gokil, melek juga akhirnya!';
     } else if (!this.hasPose) {
@@ -157,6 +189,10 @@ export class DanceMissionEngine implements MissionEngine {
         remainingRounded <= 5
           ? `Mantap, tahan dikit lagi! ${remainingRounded} detik lagi!`
           : 'Asik! Lanjut goyang biar alarm mati!';
+    } else if (this.oneHandOnly) {
+      statusMessage = 'Jangan satu tangan doang dong! Gerakin kedua tangan sama badan!';
+    } else if (this.smoothedEnergy >= 20) {
+      statusMessage = 'Kurang heboh nih! Goyang lebih semangat biar lewat garis!';
     } else {
       statusMessage = 'Eh kok diem? Jangan rebahan lagi woy, gerak!';
     }
