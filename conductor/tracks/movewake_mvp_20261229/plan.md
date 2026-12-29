@@ -21,20 +21,20 @@
     - [x] Implementasikan `alarmAudioEngine.ts` (Web Audio `OscillatorNode`/`GainNode` + `HTMLAudioElement`/`AudioBuffer` terhubung ke master `GainNode`)
 - [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
 
-## Phase 3: Pose-Tracking Core, 4 Mission Engines & Emergency Fallback
-- [~] Task: Implementasi modul logika murni **Framing Detector** & **4 Misi Gerakan** (Dance, Squat, Jumping Jack, Ikuti Pose Target)
-    - [ ] Tulis tes unit menggunakan data landmark pose sintetis untuk: deteksi framing tubuh atas, *Dance* velocity + auto-pause, *Squat* rep counter dengan hysteresis, *Jumping Jack* counter dengan hysteresis, dan 5 pose target (*Hands Up*, *T-Pose*, *Right Up*, *Left Up*, *Hands on Hips*) dengan durasi tahan `1,5 detik`
-    - [ ] Implementasikan modul `poseMath.ts`, `framingDetector.ts`, dan keempat engine misi (`danceMission.ts`, `squatMission.ts`, `jumpingJackMission.ts`, `poseTargetMission.ts`)
-- [ ] Task: Implementasi layanan **MediaPipe `PoseLandmarker`** & **Dynamic Skeleton Canvas Renderer**
-    - [ ] Tulis tes unit untuk state loader MediaPipe (loading progress, error/retry, cleanup stream) dan pemetaan warna skeleton dinamis (Sky Blue / Emerald-Gold / Coral)
-    - [ ] Implementasikan `poseLandmarkerService.ts` (CDN resmi `@mediapipe/tasks-vision` + caching PWA) dan `skeletonRenderer.ts` (mirrored canvas)
-- [ ] Task: Implementasi logika **Mode Darurat Non-Kamera** (3 Soal Matematika + Tap Urutan Angka 1–9) & timer 10 detik no-pose
-    - [ ] Tulis tes unit untuk generator 3 soal matematika, validasi urutan angka 1–9 acak, dan pemicu otomatis setelah 10 detik pose tidak terdeteksi
-    - [ ] Implementasikan `emergencyFallback.ts`
-- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+## Phase 3: Pose-Tracking Core, 4 Mission Engines & Emergency Fallback [checkpoint: 2a720bb]
+- [x] Task: Implementasi modul logika murni **Framing Detector** & **4 Misi Gerakan** (Dance, Squat, Jumping Jack, Ikuti Pose Target) 2a720bb
+    - [x] Tulis tes unit menggunakan data landmark pose sintetis untuk: deteksi framing tubuh atas, *Dance* velocity + auto-pause, *Squat* rep counter dengan hysteresis, *Jumping Jack* counter dengan hysteresis, dan 5 pose target (*Hands Up*, *T-Pose*, *Right Up*, *Left Up*, *Hands on Hips*) dengan durasi tahan `1,5 detik`
+    - [x] Implementasikan modul `poseMath.ts`, `framingDetector.ts`, dan keempat engine misi (`danceMission.ts`, `squatMission.ts`, `jumpingJackMission.ts`, `poseTargetMission.ts`)
+- [x] Task: Implementasi layanan **MediaPipe `PoseLandmarker`** & **Dynamic Skeleton Canvas Renderer** 2a720bb
+    - [x] Tulis tes unit untuk state loader MediaPipe (loading progress, error/retry, cleanup stream) dan pemetaan warna skeleton dinamis (Sky Blue / Emerald-Gold / Coral)
+    - [x] Implementasikan `poseLandmarkerService.ts` (CDN resmi `@mediapipe/tasks-vision` + caching PWA) dan `skeletonRenderer.ts` (mirrored canvas)
+- [x] Task: Implementasi logika **Mode Darurat Non-Kamera** (3 Soal Matematika + Tap Urutan Angka 1–9) & timer 10 detik no-pose 2a720bb
+    - [x] Tulis tes unit untuk generator 3 soal matematika, validasi urutan angka 1–9 acak, dan pemicu otomatis setelah 10 detik pose tidak terdeteksi
+    - [x] Implementasikan `emergencyFallback.ts`
+- [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
 
 ## Phase 4: Full UI Flows, Standby Mode, Camera Challenge & Polish
-- [ ] Task: Bangun **Dashboard Alarm**, Modal CRUD Alarm + **Pustaka Audio**, dan Drawer **Tes Alarm Cepat**
+- [~] Task: Bangun **Dashboard Alarm**, Modal CRUD Alarm + **Pustaka Audio**, dan Drawer **Tes Alarm Cepat**
     - [ ] Tulis tes komponen untuk kartu countdown, daftar alarm + toggle, form tambah/edit/hapus alarm (4 misi + target kustom + 8 nada & unggah audio lokal), dan drawer *Tes Alarm*
     - [ ] Implementasikan `Dashboard.tsx`, `AlarmFormModal.tsx`, `AudioPickerPanel.tsx`, dan `TestAlarmModal.tsx` dengan microcopy *UX Writing* playful Bahasa Indonesia
 - [ ] Task: Bangun layar **Cek Posisi Kamera** & **Mode Standby / Jam Meja Tidur (Wake Lock)**
