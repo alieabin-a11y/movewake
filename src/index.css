@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+:root {
+  --mw-bg: #0b0f19;
+  --mw-surface: #131a2a;
+  --mw-surface-elevated: #1b2438;
+  --mw-border-subtle: #28344d;
+  --mw-border-control: #5b6b82;
+  --mw-text-primary: #f1f5f9;
+  --mw-text-secondary: #b6c2d9;
+  --mw-text-muted: #94a3b8;
+  --mw-sky: #7cc4fa;
+  --mw-sky-strong: #38bdf8;
+  --mw-sky-ink: #09111f;
+  --mw-sun: #fbbf24;
+  --mw-sun-bright: #fde047;
+  --mw-sun-ink: #0b0f19;
+  --mw-emerald: #34d399;
+  --mw-emerald-ink: #05261c;
+  --mw-coral: #fb7185;
+  --mw-coral-soft: #fda4af;
+  --mw-focus: #fde047;
+  --mw-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--mw-font-sans);
+    background-color: var(--mw-bg);
+    color: var(--mw-text-primary);
+    color-scheme: dark;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--mw-bg);
+    color: var(--mw-text-primary);
+    overflow-x: clip;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--mw-focus);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+.safe-top {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+@keyframes mw-sun-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mw-sun-animate {
+    animation: mw-sun-float 3.2s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
