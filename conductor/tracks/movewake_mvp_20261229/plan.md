@@ -9,20 +9,20 @@
     - [x] Implementasikan CSS variables *Dawn Dark* (`#0B0F19`, Sky Blue, Solar Sun, Emerald, Coral), font `tabular-nums`, utilitas `prefers-reduced-motion`, dan komponen dasar UI
 - [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
 
-## Phase 2: Alarm Data Layer, Scheduler & Hybrid Audio Engine
-- [~] Task: Implementasi skema data `Alarm`, repositori `localStorage`, dan kalkulator *Next Alarm Countdown* + Scheduler
-    - [ ] Tulis tes unit untuk validasi/CRUD `localStorage`, perhitungan hitung mundur lintas hari/minggu, dan pemicu scheduler anti-duplikasi menit
-    - [ ] Implementasikan modul `alarmStorage.ts` dan `alarmScheduler.ts` hingga seluruh tes lulus
-- [ ] Task: Implementasi repositori Pustaka Audio Kustom berbasis **IndexedDB**
-    - [ ] Tulis tes unit untuk simpan, baca daftar, hapus, validasi tipe `audio/*`, dan batas ukuran `<= 15 MB` (dengan mock/in-memory IndexedDB)
-    - [ ] Implementasikan modul `customAudioStore.ts` untuk penyimpanan file lokal HP/folder *Download* secara offline
-- [ ] Task: Implementasi **Audio Engine** (8 Variasi Nada Sintetis Web Audio + Playback Audio Kustom + Fade-in 5s + Smart Ducking)
-    - [ ] Tulis tes unit untuk 8 preset nada bawaan, kurva *fade-in* 5 detik, transisi *Smart Audio Ducking* (active vs paused), fallback otomatis ke *Sunrise Chime* saat file kustom gagal, dan bunyi selebrasi
-    - [ ] Implementasikan `alarmAudioEngine.ts` (Web Audio `OscillatorNode`/`GainNode` + `HTMLAudioElement`/`AudioBuffer` terhubung ke master `GainNode`)
-- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+## Phase 2: Alarm Data Layer, Scheduler & Hybrid Audio Engine [checkpoint: a208931]
+- [x] Task: Implementasi skema data `Alarm`, repositori `localStorage`, dan kalkulator *Next Alarm Countdown* + Scheduler a208931
+    - [x] Tulis tes unit untuk validasi/CRUD `localStorage`, perhitungan hitung mundur lintas hari/minggu, dan pemicu scheduler anti-duplikasi menit
+    - [x] Implementasikan modul `alarmStorage.ts` dan `alarmScheduler.ts` hingga seluruh tes lulus
+- [x] Task: Implementasi repositori Pustaka Audio Kustom berbasis **IndexedDB** a208931
+    - [x] Tulis tes unit untuk simpan, baca daftar, hapus, validasi tipe `audio/*`, dan batas ukuran `<= 15 MB` (dengan mock/in-memory IndexedDB)
+    - [x] Implementasikan modul `customAudioStore.ts` untuk penyimpanan file lokal HP/folder *Download* secara offline
+- [x] Task: Implementasi **Audio Engine** (8 Variasi Nada Sintetis Web Audio + Playback Audio Kustom + Fade-in 5s + Smart Ducking) a208931
+    - [x] Tulis tes unit untuk 8 preset nada bawaan, kurva *fade-in* 5 detik, transisi *Smart Audio Ducking* (active vs paused), fallback otomatis ke *Sunrise Chime* saat file kustom gagal, dan bunyi selebrasi
+    - [x] Implementasikan `alarmAudioEngine.ts` (Web Audio `OscillatorNode`/`GainNode` + `HTMLAudioElement`/`AudioBuffer` terhubung ke master `GainNode`)
+- [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
 
 ## Phase 3: Pose-Tracking Core, 4 Mission Engines & Emergency Fallback
-- [ ] Task: Implementasi modul logika murni **Framing Detector** & **4 Misi Gerakan** (Dance, Squat, Jumping Jack, Ikuti Pose Target)
+- [~] Task: Implementasi modul logika murni **Framing Detector** & **4 Misi Gerakan** (Dance, Squat, Jumping Jack, Ikuti Pose Target)
     - [ ] Tulis tes unit menggunakan data landmark pose sintetis untuk: deteksi framing tubuh atas, *Dance* velocity + auto-pause, *Squat* rep counter dengan hysteresis, *Jumping Jack* counter dengan hysteresis, dan 5 pose target (*Hands Up*, *T-Pose*, *Right Up*, *Left Up*, *Hands on Hips*) dengan durasi tahan `1,5 detik`
     - [ ] Implementasikan modul `poseMath.ts`, `framingDetector.ts`, dan keempat engine misi (`danceMission.ts`, `squatMission.ts`, `jumpingJackMission.ts`, `poseTargetMission.ts`)
 - [ ] Task: Implementasi layanan **MediaPipe `PoseLandmarker`** & **Dynamic Skeleton Canvas Renderer**
