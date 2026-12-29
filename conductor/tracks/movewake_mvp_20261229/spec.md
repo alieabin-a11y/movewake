@@ -57,8 +57,9 @@ Membangun aplikasi web progresif (PWA) **MoveWake** dari awal menggunakan React 
 ### FR-4: Layar Pemicu Alarm & 4 Misi Kamera (MediaPipe Pose)
 - **Layar Pemicu (*Ringing Prompt*):** Latar gelap pekat, ikon Matahari Tersenyum animasi halus, jam aktif, nama misi, dan teks playful (*"Goyang dulu bos! Alarm gak bakal mati sendiri 🕺"*) dengan tombol besar **"Mulai Tantangan"**.
 - **Pemuatan Model AI:** Memuat `PoseLandmarker` (MediaPipe Pose Lite) dari CDN resmi dengan indikator progress pemuatan jelas dan caching otomatis lewat Service Worker PWA agar cepat & siap offline setelah kunjungan pertama.
-- **Kamera & Skeleton Dinamis:**
-  - Feed kamera depan dicerminkan (`scaleX(-1)`) di dalam kartu membulat dengan header **MoveWake**, jam saat ini, dan lencana timer gelap kontras tinggi di tengah atas (`15s` / `4/10` / `2/3`).
+  - **Kamera, Lampu Layar & Skeleton Dinamis:**
+    - Feed kamera depan dicerminkan (`scaleX(-1)`) di dalam kartu membulat dengan header **MoveWake**, jam saat ini, dan lencana timer gelap kontras tinggi di tengah atas (`15s` / `4/10` / `2/3`).
+    - **Lampu Layar (Screen Fill-Light):** Tombol toggle untuk menerangi bingkai sekeliling layar kamera dengan cahaya putih hangat dari layar HP/laptop saat kamar redup/gelap (tersedia di Cek Posisi Kamera dan Tantangan Kamera).
   - **Framing Cepat:** Menampilkan pesan *"Mundur dikit dong, bahu sama badan belum masuk frame!"*; begitu landmark tubuh utama terdeteksi jelas, misi otomatis dimulai.
   - **Warna Skeleton Dinamis:** Biru langit saat pose terdeteksi/diam, berubah hijau/kuning menyala saat gerakan terhitung aktif, dan coral/redup saat keluar frame.
 - **4 Misi Mandiri (Pure Logic Modules, Unit-Testable):**

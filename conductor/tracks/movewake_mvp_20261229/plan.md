@@ -1,16 +1,16 @@
 # Implementation Plan: MoveWake MVP
 
-## Phase 1: Project Scaffolding, PWA Setup & Design System
+## Phase 1: Project Scaffolding, PWA Setup & Design System [checkpoint: 66da45b]
 - [x] Task: Scaffold proyek React 19 + Vite + TypeScript + Tailwind CSS v4 + Vitest + PWA 1cd8099
     - [x] Inisialisasi `package.json`, `vite.config.ts` (dengan `vite-plugin-pwa` & runtime caching CDN MediaPipe), `tsconfig.json` (strict), ESLint, dan setup Vitest + React Testing Library (`jsdom`)
     - [x] Verifikasi perintah `npm run typecheck`, `npm run lint`, `CI=true npm test`, dan `npm run build` berjalan bersih
 - [x] Task: Bangun fondasi Design Tokens (*Dawn Dark*) & komponen dasar UI (`UI/UX Pro Max` + `Anti-Slop`) 66da45b
     - [x] Tulis tes unit/komponen untuk komponen dasar (tombol aksesibel `>= 44×44px`, toggle alarm, ikon `MoveWakeSun` SVG)
     - [x] Implementasikan CSS variables *Dawn Dark* (`#0B0F19`, Sky Blue, Solar Sun, Emerald, Coral), font `tabular-nums`, utilitas `prefers-reduced-motion`, dan komponen dasar UI
-- [~] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+- [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
 
 ## Phase 2: Alarm Data Layer, Scheduler & Hybrid Audio Engine
-- [ ] Task: Implementasi skema data `Alarm`, repositori `localStorage`, dan kalkulator *Next Alarm Countdown* + Scheduler
+- [~] Task: Implementasi skema data `Alarm`, repositori `localStorage`, dan kalkulator *Next Alarm Countdown* + Scheduler
     - [ ] Tulis tes unit untuk validasi/CRUD `localStorage`, perhitungan hitung mundur lintas hari/minggu, dan pemicu scheduler anti-duplikasi menit
     - [ ] Implementasikan modul `alarmStorage.ts` dan `alarmScheduler.ts` hingga seluruh tes lulus
 - [ ] Task: Implementasi repositori Pustaka Audio Kustom berbasis **IndexedDB**
