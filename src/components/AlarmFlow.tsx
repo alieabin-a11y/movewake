@@ -5,6 +5,7 @@ import { formatMissionSummary, MISSION_META } from '../lib/missionMeta';
 import { CameraMissionView } from './CameraMissionView';
 import { EmergencyFallbackView } from './EmergencyFallbackView';
 import { Button } from './ui/Button';
+import { MissionDemoGuide } from './ui/MissionDemoGuide';
 import { MoveWakeSun } from './ui/MoveWakeSun';
 
 type FlowStage = 'ringing_prompt' | 'camera_mission' | 'emergency_fallback' | 'completed';
@@ -84,6 +85,11 @@ export function AlarmFlow({
           <p className="rounded-2xl border border-[var(--mw-border-subtle)] bg-[var(--mw-surface)] px-4 py-2 text-xs font-extrabold text-[var(--mw-sky)]">
             Misi: {formatMissionSummary(alarm.missionType, alarm.missionTarget)}
           </p>
+          {(alarm.missionType === 'squat' || alarm.missionType === 'jumping_jack') && (
+            <div className="w-full">
+              <MissionDemoGuide missionType={alarm.missionType} />
+            </div>
+          )}
         </div>
 
         <div className="w-full max-w-sm space-y-2.5">

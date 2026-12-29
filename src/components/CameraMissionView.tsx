@@ -12,6 +12,7 @@ import { evaluateFraming, smoothLandmarks } from '../lib/pose/poseMath';
 import type { MissionProgressSnapshot, PoseLandmark } from '../lib/pose/poseTypes';
 import { renderSkeletonOverlay } from '../lib/pose/skeletonRenderer';
 import { Button } from './ui/Button';
+import { MissionDemoGuide } from './ui/MissionDemoGuide';
 
 export interface CameraMissionViewProps {
   alarm: Alarm;
@@ -242,17 +243,29 @@ export function CameraMissionView({
               </p>
             </div>
 
+            {(alarm.missionType === 'squat' || alarm.missionType === 'jumping_jack') && (
+              <div className="w-full max-w-sm">
+                <MissionDemoGuide missionType={alarm.missionType} compact />
+              </div>
+            )}
+
             {alarm.missionType === 'pose_target' && snapshot.targetPoseTitle && isFramed && (
-              <div className="w-full max-w-xs rounded-2xl border border-[var(--mw-sky)]/50 bg-[#0B0F19]/90 px-4 py-2.5 text-center">
-                <p className="text-sm font-extrabold text-[var(--mw-sky)]">
-                  {snapshot.targetPoseTitle}
-                </p>
-                <p className="text-xs text-[var(--mw-text-secondary)]">{snapshot.targetPoseHint}</p>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--mw-surface-elevated)]">
-                  <div
-                    className="h-full rounded-full bg-[var(--mw-emerald)] transition-all duration-100"
-                    style={{ width: `${Math.round(snapshot.holdProgress * 100)}%` }}
-                  />
+              <div className="w-full max-w-sm space-y-2 rounded-2xl border border-[var(--mw-sky)]/50 bg-[#0B0F19]/90 p-3">
+                <MissionDemoGuide
+                  missionType="pose_target"
+                  targetPoseId={snapshot.targetPoseId}
+                  compact
+                />
+                <div className="px-1 text-center">
+                  <p className="text-sm font-extrabold text-[var(--mw-sky)]">
+                    {snapshot.targetPoseTitle}
+                  </p>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--mw-surface-elevated)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--mw-emerald)] transition-all duration-100"
+                      style={{ width: `${Math.round(snapshot.holdProgress * 100)}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             )}
