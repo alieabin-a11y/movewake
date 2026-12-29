@@ -66,13 +66,13 @@ describe('poseMath & framingDetector', () => {
 });
 
 describe('DanceMissionEngine (relative motion anti-shake + auto-pause + Groove Meter)', () => {
-  it('ignores tiny jitter and whole-frame camera shake, then counts active dancing until completion', () => {
+  it('ignores tiny jitter, small fidgeting, and whole-frame camera shake, then counts active dancing until completion', () => {
     const engine = new DanceMissionEngine(2);
 
     // Standing still with tiny 0.002 jitter -> should pause and keep 2s remaining
     let t = 0;
     for (let i = 0; i < 6; i += 1) {
-      t += 200;
+      t += 150;
       const jitter = i % 2 === 0 ? 0.002 : -0.002;
       engine.update(
         makeBasePose({
@@ -85,32 +85,46 @@ describe('DanceMissionEngine (relative motion anti-shake + auto-pause + Groove M
     expect(engine.getSnapshot().remainingValue).toBeCloseTo(2, 1);
     expect(engine.getSnapshot().isMoving).toBe(false);
 
+    // Slight casual fidgeting (moving one hand slightly or small sway) -> still should NOT count
+    for (let i = 0; i < 8; i += 1) {
+      t += 150;
+      const slight = i % 2 === 0 ? 0.02 : -0.02;
+      engine.update(
+        makeBasePose({
+          [LANDMARK.LEFT_WRIST]: { x: 0.36 + slight, y: 0.6 + slight * 0.5 },
+        }),
+        t,
+      );
+    }
+    expect(engine.getSnapshot().remainingValue).toBeCloseTo(2, 1);
+    expect(engine.getSnapshot().isMoving).toBe(false);
+
     // Whole-frame shift (simulating shaking the phone while lying still) -> relative limb delta is 0
     for (let i = 0; i < 6; i += 1) {
-      t += 200;
+      t += 150;
       const shift = i % 2 === 0 ? 0.08 : -0.08;
       const shifted = makeBasePose().map((lm) => ({ ...lm, x: lm.x + shift }));
       engine.update(shifted, t);
     }
     expect(engine.getSnapshot().remainingValue).toBeCloseTo(2, 1);
 
-    // Genuine dancing: arms swinging relative to torso -> energy rises and countdown completes
-    for (let i = 0; i < 16; i += 1) {
-      t += 200;
+    // Genuine dancing: energetic arm swings relative to torso -> energy rises and countdown completes
+    for (let i = 0; i < 24; i += 1) {
+      t += 150;
       const high = i % 2 === 0;
       engine.update(
         makeBasePose({
-          [LANDMARK.LEFT_WRIST]: { x: high ? 0.22 : 0.44, y: high ? 0.18 : 0.56 },
-          [LANDMARK.RIGHT_WRIST]: { x: high ? 0.78 : 0.56, y: high ? 0.2 : 0.58 },
-          [LANDMARK.LEFT_ELBOW]: { x: high ? 0.28 : 0.38, y: high ? 0.3 : 0.5 },
-          [LANDMARK.RIGHT_ELBOW]: { x: high ? 0.72 : 0.62, y: high ? 0.3 : 0.5 },
+          [LANDMARK.LEFT_WRIST]: { x: high ? 0.16 : 0.46, y: high ? 0.12 : 0.58 },
+          [LANDMARK.RIGHT_WRIST]: { x: high ? 0.84 : 0.54, y: high ? 0.14 : 0.58 },
+          [LANDMARK.LEFT_ELBOW]: { x: high ? 0.24 : 0.4, y: high ? 0.26 : 0.52 },
+          [LANDMARK.RIGHT_ELBOW]: { x: high ? 0.76 : 0.6, y: high ? 0.26 : 0.52 },
         }),
         t,
       );
     }
     const done = engine.getSnapshot();
     expect(done.completed).toBe(true);
-    expect(done.energyLevel).toBeGreaterThan(30);
+    expect(done.energyLevel).toBeGreaterThan(42);
   });
 });
 

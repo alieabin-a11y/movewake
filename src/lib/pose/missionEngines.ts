@@ -26,11 +26,18 @@ const DANCE_TRACKED_JOINTS = [
   LANDMARK.RIGHT_ELBOW,
 ] as const;
 
+export const DANCE_ACTIVE_ENERGY_THRESHOLD = 42;
+const DANCE_SAMPLE_WINDOW_MS = 100;
+const DANCE_JOINT_MIN_SPEED = 0.72;
+const DANCE_VELOCITY_DEADZONE = 0.62;
+const DANCE_VELOCITY_MAX_SPAN = 2.6;
+
 export class DanceMissionEngine implements MissionEngine {
   private readonly targetSeconds: number;
   private remainingSeconds: number;
-  private prevRelative: Map<number, { rx: number; ry: number }> | null = null;
-  private prevTimestampMs: number | null = null;
+  private anchorRelative: Map<number, { rx: number; ry: number }> | null = null;
+  private anchorTimestampMs: number | null = null;
+  private lastTickTimestampMs: number | null = null;
   private smoothedEnergy = 0;
   private lastActiveAtMs = -Infinity;
   private completed = false;
@@ -50,9 +57,10 @@ export class DanceMissionEngine implements MissionEngine {
     if (!landmarks) {
       this.hasPose = false;
       this.isMoving = false;
-      this.smoothedEnergy = Math.max(0, this.smoothedEnergy * 0.7);
-      this.prevRelative = null;
-      this.prevTimestampMs = timestampMs;
+      this.smoothedEnergy = Math.max(0, this.smoothedEnergy * 0.6);
+      this.anchorRelative = null;
+      this.anchorTimestampMs = null;
+      this.lastTickTimestampMs = timestampMs;
       return this.getSnapshot();
     }
 
@@ -63,7 +71,7 @@ export class DanceMissionEngine implements MissionEngine {
 
     for (const idx of DANCE_TRACKED_JOINTS) {
       const lm = landmarks[idx];
-      if (isVisible(lm, 0.35)) {
+      if (isVisible(lm, 0.4)) {
         currentRelative.set(idx, {
           rx: (lm!.x - center.x) / shoulderWidth,
           ry: (lm!.y - center.y) / shoulderWidth,
@@ -71,46 +79,61 @@ export class DanceMissionEngine implements MissionEngine {
       }
     }
 
-    const dtSec =
-      this.prevTimestampMs !== null
-        ? Math.max(0.016, Math.min(0.5, (timestampMs - this.prevTimestampMs) / 1000))
+    const tickDtSec =
+      this.lastTickTimestampMs !== null
+        ? Math.max(0, Math.min(0.5, (timestampMs - this.lastTickTimestampMs) / 1000))
         : 0;
+    this.lastTickTimestampMs = timestampMs;
 
-    let velocity = 0;
-    if (this.prevRelative && dtSec > 0) {
+    if (!this.anchorRelative || this.anchorTimestampMs === null) {
+      this.anchorRelative = currentRelative;
+      this.anchorTimestampMs = timestampMs;
+      return this.getSnapshot();
+    }
+
+    const windowMs = timestampMs - this.anchorTimestampMs;
+    if (windowMs >= DANCE_SAMPLE_WINDOW_MS) {
+      const windowSec = Math.max(0.08, Math.min(0.6, windowMs / 1000));
       let activeJointCount = 0;
       let totalSpeed = 0;
+
       for (const [idx, curr] of currentRelative.entries()) {
-        const prev = this.prevRelative.get(idx);
+        const prev = this.anchorRelative.get(idx);
         if (!prev) continue;
-        const speed = Math.hypot(curr.rx - prev.rx, curr.ry - prev.ry) / dtSec;
-        if (speed > 0.22) {
+        const speed = Math.hypot(curr.rx - prev.rx, curr.ry - prev.ry) / windowSec;
+        if (speed > DANCE_JOINT_MIN_SPEED) {
           activeJointCount += 1;
           totalSpeed += speed;
         }
       }
-      if (activeJointCount >= 1) {
-        velocity = totalSpeed / Math.max(1, currentRelative.size);
-      }
+
+      // Require at least 2 upper-body joints moving together so small single-hand twitches are ignored.
+      const velocity =
+        activeJointCount >= 2 ? totalSpeed / Math.max(2, currentRelative.size) : 0;
+
+      const normalizedEnergy = Math.min(
+        100,
+        Math.max(0, ((velocity - DANCE_VELOCITY_DEADZONE) / DANCE_VELOCITY_MAX_SPAN) * 100),
+      );
+      this.smoothedEnergy =
+        normalizedEnergy > this.smoothedEnergy
+          ? this.smoothedEnergy * 0.45 + normalizedEnergy * 0.55
+          : this.smoothedEnergy * 0.65 + normalizedEnergy * 0.35;
+
+      this.anchorRelative = currentRelative;
+      this.anchorTimestampMs = timestampMs;
     }
 
-    this.prevRelative = currentRelative;
-    this.prevTimestampMs = timestampMs;
-
-    // Deadzone absorbs Lite-model jitter; relative coordinates reject whole-phone shaking.
-    const normalizedEnergy = Math.min(100, Math.max(0, ((velocity - 0.16) / 1.35) * 100));
-    this.smoothedEnergy = this.smoothedEnergy * 0.55 + normalizedEnergy * 0.45;
-
-    const movingNow = this.smoothedEnergy >= 22;
+    const movingNow = this.smoothedEnergy >= DANCE_ACTIVE_ENERGY_THRESHOLD;
     if (movingNow) {
       this.lastActiveAtMs = timestampMs;
     }
 
-    const withinGrace = timestampMs - this.lastActiveAtMs <= 420;
-    this.isMoving = movingNow || (withinGrace && this.smoothedEnergy >= 12);
+    const withinGrace = timestampMs - this.lastActiveAtMs <= 260;
+    this.isMoving = movingNow || (withinGrace && this.smoothedEnergy >= 32);
 
-    if (this.isMoving && dtSec > 0) {
-      this.remainingSeconds = Math.max(0, this.remainingSeconds - dtSec);
+    if (this.isMoving && tickDtSec > 0) {
+      this.remainingSeconds = Math.max(0, this.remainingSeconds - tickDtSec);
       if (this.remainingSeconds <= 0.01) {
         this.remainingSeconds = 0;
         this.completed = true;

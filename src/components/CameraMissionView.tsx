@@ -3,7 +3,10 @@ import { ShieldAlert, Sun, Volume2, VolumeX } from 'lucide-react';
 import type { Alarm } from '../types/alarm';
 import { NO_POSE_FALLBACK_TIMEOUT_MS } from '../lib/emergencyFallback';
 import { MISSION_META } from '../lib/missionMeta';
-import { createMissionEngine } from '../lib/pose/missionEngines';
+import {
+  createMissionEngine,
+  DANCE_ACTIVE_ENERGY_THRESHOLD,
+} from '../lib/pose/missionEngines';
 import { loadPoseDetector } from '../lib/pose/poseLandmarkerService';
 import { evaluateFraming, smoothLandmarks } from '../lib/pose/poseMath';
 import type { MissionProgressSnapshot, PoseLandmark } from '../lib/pose/poseTypes';
@@ -259,17 +262,22 @@ export function CameraMissionView({
             {alarm.missionType === 'dance' && isFramed && (
               <div className="rounded-2xl border border-white/10 bg-[#0B0F19]/88 px-3.5 py-2.5">
                 <div className="mb-1 flex items-center justify-between text-xs font-bold text-[var(--mw-text-secondary)]">
-                  <span>Groove Meter</span>
+                  <span>Groove Meter (lewati garis untuk jalan)</span>
                   <span className="tabular-nums text-[var(--mw-sun-bright)]">
                     {snapshot.energyLevel}%
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--mw-surface-elevated)]">
+                <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--mw-surface-elevated)]">
                   <div
                     className={`h-full rounded-full transition-all duration-150 ${
                       snapshot.isMoving ? 'bg-[var(--mw-emerald)]' : 'bg-[var(--mw-sky)]'
                     }`}
                     style={{ width: `${Math.max(4, snapshot.energyLevel)}%` }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-y-0 w-0.5 bg-[var(--mw-sun-bright)]"
+                    style={{ left: `${DANCE_ACTIVE_ENERGY_THRESHOLD}%` }}
                   />
                 </div>
               </div>
