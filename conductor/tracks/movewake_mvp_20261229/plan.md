@@ -33,16 +33,16 @@
     - [x] Implementasikan `emergencyFallback.ts`
 - [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
 
-## Phase 4: Full UI Flows, Standby Mode, Camera Challenge & Polish
-- [~] Task: Bangun **Dashboard Alarm**, Modal CRUD Alarm + **Pustaka Audio**, dan Drawer **Tes Alarm Cepat**
-    - [ ] Tulis tes komponen untuk kartu countdown, daftar alarm + toggle, form tambah/edit/hapus alarm (4 misi + target kustom + 8 nada & unggah audio lokal), dan drawer *Tes Alarm*
-    - [ ] Implementasikan `Dashboard.tsx`, `AlarmFormModal.tsx`, `AudioPickerPanel.tsx`, dan `TestAlarmModal.tsx` dengan microcopy *UX Writing* playful Bahasa Indonesia
-- [ ] Task: Bangun layar **Cek Posisi Kamera** & **Mode Standby / Jam Meja Tidur (Wake Lock)**
-    - [ ] Tulis tes komponen untuk pratinjau framing kamera, integrasi *Screen Wake Lock API* (beserta fallback browser tak mendukung), dan pra-aktivasi audio
-    - [ ] Implementasikan `CameraCheckScreen.tsx` dan `StandbyScreen.tsx`
-- [ ] Task: Bangun alur fullscreen **Alarm Berbunyi → Tantangan Kamera → Mode Darurat → Selebrasi**
-    - [ ] Tulis tes integrasi komponen untuk transisi *Ringing Prompt* → *Camera Mission* (dengan badge timer kontras tinggi, status ducking, & pemicu darurat 10s) → *Emergency Fallback* → *Celebration Screen* serta pembersihan kamera/audio saat selesai
-    - [ ] Implementasikan `AlarmFlow.tsx`, `RingingPrompt.tsx`, `CameraMissionView.tsx`, `EmergencyFallbackView.tsx`, dan `CelebrationView.tsx`
-- [ ] Task: Audit Akhir (`Anti-Slop`, `UX Writing`, Aksesibilitas WCAG AA, Coverage `>80%` & Production Build)
-    - [ ] Lakukan verifikasi menyeluruh kontras, target sentuh `>= 44×44px`, layout mobile (`375px`) hingga desktop, keyboard focus, pembersihan komentar, `CI=true npm run test:coverage`, `npm run lint`, `npm run typecheck`, dan `npm run build`
-- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+## Phase 4: Full UI Flows, Standby Mode, Camera Challenge & Polish [checkpoint: 1404f49]
+- [x] Task: Bangun **Dashboard Alarm**, Modal CRUD Alarm + **Pustaka Audio**, dan Drawer **Tes Alarm Cepat** 1404f49
+    - [x] Tulis tes komponen untuk kartu countdown, daftar alarm + toggle, form tambah/edit/hapus alarm (4 misi + target kustom + 8 nada & unggah audio lokal), dan drawer *Tes Alarm*
+    - [x] Implementasikan `Dashboard.tsx`, `AlarmFormModal.tsx`, `AudioPickerPanel.tsx`, dan `TestAlarmModal.tsx` dengan microcopy *UX Writing* playful Bahasa Indonesia
+- [x] Task: Bangun layar **Cek Posisi Kamera** & **Mode Standby / Jam Meja Tidur (Wake Lock)** 1404f49
+    - [x] Tulis tes komponen untuk pratinjau framing kamera, integrasi *Screen Wake Lock API* (beserta fallback browser tak mendukung), dan pra-aktivasi audio
+    - [x] Implementasikan `CameraCheckScreen.tsx` dan `StandbyScreen.tsx`
+- [x] Task: Bangun alur fullscreen **Alarm Berbunyi → Tantangan Kamera → Mode Darurat → Selebrasi** 1404f49
+    - [x] Tulis tes integrasi komponen untuk transisi *Ringing Prompt* → *Camera Mission* (dengan badge timer kontras tinggi, status ducking, & pemicu darurat 10s) → *Emergency Fallback* → *Celebration Screen* serta pembersihan kamera/audio saat selesai
+    - [x] Implementasikan `AlarmFlow.tsx`, `RingingPrompt.tsx`, `CameraMissionView.tsx`, `EmergencyFallbackView.tsx`, dan `CelebrationView.tsx`
+- [x] Task: Audit Akhir (`Anti-Slop`, `UX Writing`, Aksesibilitas WCAG AA, Coverage `>80%` & Production Build) 1404f49
+    - [x] Lakukan verifikasi menyeluruh kontras, target sentuh `>= 44×44px`, layout mobile (`375px`) hingga desktop, keyboard focus, pembersihan komentar, `CI=true npm run test:coverage`, `npm run lint`, `npm run typecheck`, dan `npm run build`
+- [x] Task: Phase Verification & Checkpoint (Refer to workflow.md)
