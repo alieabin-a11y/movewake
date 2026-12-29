@@ -9,8 +9,8 @@ import {
 } from '../lib/pose/missionEngines';
 import { loadPoseDetector } from '../lib/pose/poseLandmarkerService';
 import { evaluateFraming, smoothLandmarks } from '../lib/pose/poseMath';
-import type { MissionProgressSnapshot, PoseLandmark } from '../lib/pose/poseTypes';
-import { renderSkeletonOverlay } from '../lib/pose/skeletonRenderer';
+import type { MissionProgressSnapshot, PoseLandmark, SkeletonMood } from '../lib/pose/poseTypes';
+import { interpolateLandmarks, renderSkeletonOverlay } from '../lib/pose/skeletonRenderer';
 import { Button } from './ui/Button';
 import { MissionDemoGuide } from './ui/MissionDemoGuide';
 
@@ -60,15 +60,23 @@ export function CameraMissionView({
     let cancelled = false;
     let rafId = 0;
     let stream: MediaStream | null = null;
-    let prevSmoothed: PoseLandmark[] | null = null;
+    let targetLandmarks: PoseLandmark[] | null = null;
+    let displayLandmarks: PoseLandmark[] | null = null;
+    let currentMood: SkeletonMood = 'warning';
     let framedOnce = false;
     let noPoseSinceMs: number | null = null;
     let lastVideoTime = -1;
-    let lastDetectMs = 0;
+    let lastRenderMs = 0;
     let lastUiSyncMs = 0;
     let fpsFrameCount = 0;
     let fpsWindowStart = performance.now();
     const engine = createMissionEngine(alarm.missionType, alarm.missionTarget);
+
+    // Offscreen 256x192 canvas keeps MediaPipe inference fast while visible video stays crisp.
+    const inferCanvas = document.createElement('canvas');
+    inferCanvas.width = 256;
+    inferCanvas.height = 192;
+    const inferCtx = inferCanvas.getContext('2d', { willReadFrequently: false });
 
     async function boot() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -77,13 +85,12 @@ export function CameraMissionView({
       }
 
       try {
-        // MediaPipe Pose Lite uses 256x256 internally; 320x240 runs 3-5x faster on mobile WebViews.
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 320, max: 480 },
-            height: { ideal: 240, max: 360 },
-            frameRate: { ideal: 24, max: 30 },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 30 },
           },
           audio: false,
         });
@@ -111,83 +118,101 @@ export function CameraMissionView({
           if (cancelled || completedRef.current) return;
           const v = videoRef.current;
           const c = canvasRef.current;
+          const dtSec = lastRenderMs > 0 ? (frameMs - lastRenderMs) / 1000 : 0.016;
+          lastRenderMs = frameMs;
 
-          if (v && c && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
-            lastVideoTime = v.currentTime;
-            const dtMs = lastDetectMs > 0 ? frameMs - lastDetectMs : 33;
-            lastDetectMs = frameMs;
-
-            const targetW = v.videoWidth || 320;
-            const targetH = v.videoHeight || 240;
-            if (c.width !== targetW || c.height !== targetH) {
-              c.width = targetW;
-              c.height = targetH;
-            }
-
-            const raw = detector.detect(v, frameMs);
-            // Use higher alpha when FPS drops so the skeleton stays snappy without trailing behind.
-            const adaptiveAlpha = dtMs > 90 ? 0.9 : 0.72;
-            const smoothed = raw ? smoothLandmarks(prevSmoothed, raw, adaptiveAlpha) : null;
-            prevSmoothed = smoothed;
-
-            const framing = evaluateFraming(smoothed);
-            if (framing.ready) {
-              if (!framedOnce) {
-                framedOnce = true;
-                setIsFramed(true);
+          if (v && c && v.readyState >= 2) {
+            if (v.currentTime !== lastVideoTime) {
+              lastVideoTime = v.currentTime;
+              const vw = v.videoWidth || 640;
+              const vh = v.videoHeight || 480;
+              const scale = 256 / Math.max(vw, vh);
+              const iw = Math.max(64, Math.round(vw * scale));
+              const ih = Math.max(64, Math.round(vh * scale));
+              if (inferCanvas.width !== iw || inferCanvas.height !== ih) {
+                inferCanvas.width = iw;
+                inferCanvas.height = ih;
               }
-              noPoseSinceMs = null;
-            } else {
-              if (noPoseSinceMs === null) {
-                noPoseSinceMs = frameMs;
-              } else if (frameMs - noPoseSinceMs >= NO_POSE_FALLBACK_TIMEOUT_MS) {
-                setShowEmergencyButton(true);
+              let raw: PoseLandmark[] | null = null;
+              if (inferCtx) {
+                inferCtx.drawImage(v, 0, 0, iw, ih);
+                raw = detector.detect(inferCanvas, frameMs);
+              } else {
+                raw = detector.detect(v, frameMs);
+              }
+              targetLandmarks = raw ? smoothLandmarks(targetLandmarks, raw, 0.78) : null;
+
+              const framing = evaluateFraming(targetLandmarks);
+              if (framing.ready) {
+                if (!framedOnce) {
+                  framedOnce = true;
+                  setIsFramed(true);
+                }
+                noPoseSinceMs = null;
+              } else {
+                if (noPoseSinceMs === null) {
+                  noPoseSinceMs = frameMs;
+                } else if (frameMs - noPoseSinceMs >= NO_POSE_FALLBACK_TIMEOUT_MS) {
+                  setShowEmergencyButton(true);
+                }
+              }
+
+              let nextSnap = engine.getSnapshot();
+              if (framedOnce) {
+                nextSnap = engine.update(targetLandmarks, frameMs);
+                onActiveMotionRef.current(nextSnap.isMoving);
+              } else {
+                onActiveMotionRef.current(false);
+              }
+              currentMood = framedOnce ? nextSnap.skeletonMood : framing.ready ? 'idle' : 'warning';
+
+              fpsFrameCount += 1;
+              if (frameMs - fpsWindowStart >= 1000) {
+                const measuredFps = Math.round((fpsFrameCount * 1000) / (frameMs - fpsWindowStart));
+                setLiveFps(measuredFps);
+                fpsFrameCount = 0;
+                fpsWindowStart = frameMs;
+              }
+
+              if (nextSnap.completed && !completedRef.current) {
+                completedRef.current = true;
+                setSnapshot(nextSnap);
+                onActiveMotionRef.current(false);
+                onCompleteRef.current();
+                return;
+              }
+
+              if (frameMs - lastUiSyncMs >= 140) {
+                lastUiSyncMs = frameMs;
+                if (!framedOnce) {
+                  setFramingHint(framing.message);
+                }
+                setSnapshot(nextSnap);
               }
             }
 
-            let nextSnap = engine.getSnapshot();
-            if (framedOnce) {
-              nextSnap = engine.update(smoothed, frameMs);
-              onActiveMotionRef.current(nextSnap.isMoving);
-            } else {
-              onActiveMotionRef.current(false);
+            // Render interpolated skeleton every animation frame at container DPR for silky 60 FPS.
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const targetCanvasW = Math.max(1, Math.round(c.clientWidth * dpr));
+            const targetCanvasH = Math.max(1, Math.round(c.clientHeight * dpr));
+            if (c.width !== targetCanvasW || c.height !== targetCanvasH) {
+              c.width = targetCanvasW;
+              c.height = targetCanvasH;
             }
 
+            displayLandmarks = interpolateLandmarks(displayLandmarks, targetLandmarks, dtSec, 22);
             const ctx = c.getContext('2d');
             if (ctx) {
               renderSkeletonOverlay(
                 ctx,
                 c.width,
                 c.height,
-                smoothed,
-                framedOnce ? nextSnap.skeletonMood : framing.ready ? 'idle' : 'warning',
+                displayLandmarks,
+                currentMood,
                 true,
+                v.videoWidth || 640,
+                v.videoHeight || 480,
               );
-            }
-
-            fpsFrameCount += 1;
-            if (frameMs - fpsWindowStart >= 1000) {
-              const measuredFps = Math.round((fpsFrameCount * 1000) / (frameMs - fpsWindowStart));
-              setLiveFps(measuredFps);
-              fpsFrameCount = 0;
-              fpsWindowStart = frameMs;
-            }
-
-            if (nextSnap.completed && !completedRef.current) {
-              completedRef.current = true;
-              setSnapshot(nextSnap);
-              onActiveMotionRef.current(false);
-              onCompleteRef.current();
-              return;
-            }
-
-            // Throttle React DOM updates to ~7 Hz so mobile WebView keeps maximum FPS for pose inference.
-            if (frameMs - lastUiSyncMs >= 140) {
-              lastUiSyncMs = frameMs;
-              if (!framedOnce) {
-                setFramingHint(framing.message);
-              }
-              setSnapshot(nextSnap);
             }
           }
           rafId = window.requestAnimationFrame(tick);
@@ -270,14 +295,14 @@ export function CameraMissionView({
             ref={videoRef}
             playsInline
             muted
-            width={320}
-            height={240}
+            width={640}
+            height={480}
             className="h-full w-full -scale-x-100 object-cover"
           />
           <canvas
             ref={canvasRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            className="pointer-events-none absolute inset-0 h-full w-full"
           />
 
           <div className="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-2 px-4">

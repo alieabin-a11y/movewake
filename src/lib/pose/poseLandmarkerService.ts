@@ -7,7 +7,7 @@ const POSE_LITE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 export interface PoseDetectorHandle {
-  detect(video: HTMLVideoElement, timestampMs: number): PoseLandmark[] | null;
+  detect(source: HTMLVideoElement | HTMLCanvasElement, timestampMs: number): PoseLandmark[] | null;
 }
 
 let cachedLandmarkerPromise: Promise<PoseLandmarker> | null = null;
@@ -65,14 +65,18 @@ export async function loadPoseDetector(
   let lastTimestampMs = -1;
 
   return {
-    detect(video: HTMLVideoElement, timestampMs: number): PoseLandmark[] | null {
-      if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+    detect(source: HTMLVideoElement | HTMLCanvasElement, timestampMs: number): PoseLandmark[] | null {
+      if (source instanceof HTMLVideoElement) {
+        if (source.readyState < 2 || source.videoWidth === 0 || source.videoHeight === 0) {
+          return null;
+        }
+      } else if (source.width === 0 || source.height === 0) {
         return null;
       }
       // MediaPipe VIDEO mode requires strictly increasing timestamps.
       const safeTimestamp = timestampMs <= lastTimestampMs ? lastTimestampMs + 1 : timestampMs;
       lastTimestampMs = safeTimestamp;
-      const result = landmarker.detectForVideo(video, safeTimestamp);
+      const result = landmarker.detectForVideo(source, safeTimestamp);
       const firstPose = result.landmarks?.[0];
       return firstPose && firstPose.length > 0 ? (firstPose as PoseLandmark[]) : null;
     },

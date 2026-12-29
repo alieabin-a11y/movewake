@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, Moon, Sun, TriangleAlert } from 'lucide-react'
 import { loadPoseDetector } from '../lib/pose/poseLandmarkerService';
 import { evaluateFraming, smoothLandmarks } from '../lib/pose/poseMath';
 import type { FramingStatus, PoseLandmark } from '../lib/pose/poseTypes';
-import { renderSkeletonOverlay } from '../lib/pose/skeletonRenderer';
+import { interpolateLandmarks, renderSkeletonOverlay } from '../lib/pose/skeletonRenderer';
 import { Button } from './ui/Button';
 
 export interface CameraCheckScreenProps {
@@ -29,10 +29,18 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
     let cancelled = false;
     let rafId = 0;
     let stream: MediaStream | null = null;
-    let prevSmoothed: PoseLandmark[] | null = null;
+    let targetLandmarks: PoseLandmark[] | null = null;
+    let displayLandmarks: PoseLandmark[] | null = null;
+    let currentMood: 'active' | 'warning' = 'warning';
     let lastVideoTime = -1;
-    let lastDetectMs = 0;
+    let lastRenderMs = 0;
     let lastUiSyncMs = 0;
+
+    // Offscreen 256x192 canvas keeps MediaPipe inference fast while visible video stays sharp.
+    const inferCanvas = document.createElement('canvas');
+    inferCanvas.width = 256;
+    inferCanvas.height = 192;
+    const inferCtx = inferCanvas.getContext('2d', { willReadFrequently: false });
 
     async function boot() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -46,9 +54,9 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 320, max: 480 },
-            height: { ideal: 240, max: 360 },
-            frameRate: { ideal: 24, max: 30 },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 30 },
           },
           audio: false,
         });
@@ -76,34 +84,58 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
           if (cancelled) return;
           const v = videoRef.current;
           const c = canvasRef.current;
-          if (v && c && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
-            lastVideoTime = v.currentTime;
-            const dtMs = lastDetectMs > 0 ? nowMs - lastDetectMs : 33;
-            lastDetectMs = nowMs;
+          const dtSec = lastRenderMs > 0 ? (nowMs - lastRenderMs) / 1000 : 0.016;
+          lastRenderMs = nowMs;
 
-            const targetW = v.videoWidth || 320;
-            const targetH = v.videoHeight || 240;
-            if (c.width !== targetW || c.height !== targetH) {
-              c.width = targetW;
-              c.height = targetH;
+          if (v && c && v.readyState >= 2) {
+            if (v.currentTime !== lastVideoTime) {
+              lastVideoTime = v.currentTime;
+              const vw = v.videoWidth || 640;
+              const vh = v.videoHeight || 480;
+              const scale = 256 / Math.max(vw, vh);
+              const iw = Math.max(64, Math.round(vw * scale));
+              const ih = Math.max(64, Math.round(vh * scale));
+              if (inferCanvas.width !== iw || inferCanvas.height !== ih) {
+                inferCanvas.width = iw;
+                inferCanvas.height = ih;
+              }
+              let raw: PoseLandmark[] | null = null;
+              if (inferCtx) {
+                inferCtx.drawImage(v, 0, 0, iw, ih);
+                raw = detector.detect(inferCanvas, nowMs);
+              } else {
+                raw = detector.detect(v, nowMs);
+              }
+              targetLandmarks = raw ? smoothLandmarks(targetLandmarks, raw, 0.78) : null;
+              const nextFraming = evaluateFraming(targetLandmarks);
+              currentMood = nextFraming.ready ? 'active' : 'warning';
+              if (nowMs - lastUiSyncMs >= 160) {
+                lastUiSyncMs = nowMs;
+                setFraming(nextFraming);
+              }
             }
-            const raw = detector.detect(v, nowMs);
-            const smoothed = raw ? smoothLandmarks(prevSmoothed, raw, dtMs > 90 ? 0.9 : 0.72) : null;
-            prevSmoothed = smoothed;
-            const nextFraming = evaluateFraming(smoothed);
-            if (nowMs - lastUiSyncMs >= 160) {
-              lastUiSyncMs = nowMs;
-              setFraming(nextFraming);
+
+            // Size overlay canvas to display container * DPR for crisp 60 FPS Retina alignment.
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const targetCanvasW = Math.max(1, Math.round(c.clientWidth * dpr));
+            const targetCanvasH = Math.max(1, Math.round(c.clientHeight * dpr));
+            if (c.width !== targetCanvasW || c.height !== targetCanvasH) {
+              c.width = targetCanvasW;
+              c.height = targetCanvasH;
             }
+
+            displayLandmarks = interpolateLandmarks(displayLandmarks, targetLandmarks, dtSec, 22);
             const ctx = c.getContext('2d');
             if (ctx) {
               renderSkeletonOverlay(
                 ctx,
                 c.width,
                 c.height,
-                smoothed,
-                nextFraming.ready ? 'active' : 'warning',
+                displayLandmarks,
+                currentMood,
                 true,
+                v.videoWidth || 640,
+                v.videoHeight || 480,
               );
             }
           }
@@ -190,14 +222,14 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
                 ref={videoRef}
                 playsInline
                 muted
-                width={320}
-                height={240}
+                width={640}
+                height={480}
                 className="h-full w-full -scale-x-100 object-cover"
               />
               <canvas
                 ref={canvasRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                className="pointer-events-none absolute inset-0 h-full w-full"
               />
 
               {!ready && (
