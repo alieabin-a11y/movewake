@@ -129,7 +129,26 @@ describe('DanceMissionEngine (relative motion anti-shake + auto-pause + Groove M
     }
     const done = engine.getSnapshot();
     expect(done.completed).toBe(true);
-    expect(done.energyLevel).toBeGreaterThan(55);
+    expect(done.energyLevel).toBeGreaterThan(45);
+  });
+
+  it('still counts genuine two-arm dancing reliably at low mobile frame rates (~4-5 FPS)', () => {
+    const engine = new DanceMissionEngine(2);
+    let t = 0;
+    for (let i = 0; i < 16; i += 1) {
+      t += 240;
+      const high = i % 2 === 0;
+      engine.update(
+        makeBasePose({
+          [LANDMARK.LEFT_WRIST]: { x: high ? 0.14 : 0.44, y: high ? 0.14 : 0.58 },
+          [LANDMARK.RIGHT_WRIST]: { x: high ? 0.86 : 0.56, y: high ? 0.14 : 0.58 },
+          [LANDMARK.LEFT_ELBOW]: { x: high ? 0.22 : 0.38, y: high ? 0.28 : 0.5 },
+          [LANDMARK.RIGHT_ELBOW]: { x: high ? 0.78 : 0.62, y: high ? 0.28 : 0.5 },
+        }),
+        t,
+      );
+    }
+    expect(engine.getSnapshot().completed).toBe(true);
   });
 });
 

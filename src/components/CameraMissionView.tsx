@@ -51,6 +51,7 @@ export function CameraMissionView({
     'Mundur dikit dong, bahu sama badan belum masuk frame!',
   );
   const [showEmergencyButton, setShowEmergencyButton] = useState(false);
+  const [liveFps, setLiveFps] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<MissionProgressSnapshot>(() =>
     createMissionEngine(alarm.missionType, alarm.missionTarget).getSnapshot(),
   );
@@ -62,6 +63,11 @@ export function CameraMissionView({
     let prevSmoothed: PoseLandmark[] | null = null;
     let framedOnce = false;
     let noPoseSinceMs: number | null = null;
+    let lastVideoTime = -1;
+    let lastDetectMs = 0;
+    let lastUiSyncMs = 0;
+    let fpsFrameCount = 0;
+    let fpsWindowStart = performance.now();
     const engine = createMissionEngine(alarm.missionType, alarm.missionTarget);
 
     async function boot() {
@@ -71,8 +77,14 @@ export function CameraMissionView({
       }
 
       try {
+        // MediaPipe Pose Lite uses 256x256 internally; 320x240 runs 3-5x faster on mobile WebViews.
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          video: {
+            facingMode: 'user',
+            width: { ideal: 320, max: 480 },
+            height: { ideal: 240, max: 360 },
+            frameRate: { ideal: 24, max: 30 },
+          },
           audio: false,
         });
         if (cancelled) {
@@ -99,33 +111,43 @@ export function CameraMissionView({
           if (cancelled || completedRef.current) return;
           const v = videoRef.current;
           const c = canvasRef.current;
-          if (v && c && v.readyState >= 2) {
-            if (c.width !== v.videoWidth || c.height !== v.videoHeight) {
-              c.width = v.videoWidth || 640;
-              c.height = v.videoHeight || 480;
+
+          if (v && c && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+            lastVideoTime = v.currentTime;
+            const dtMs = lastDetectMs > 0 ? frameMs - lastDetectMs : 33;
+            lastDetectMs = frameMs;
+
+            const targetW = v.videoWidth || 320;
+            const targetH = v.videoHeight || 240;
+            if (c.width !== targetW || c.height !== targetH) {
+              c.width = targetW;
+              c.height = targetH;
             }
+
             const raw = detector.detect(v, frameMs);
-            const smoothed = raw ? smoothLandmarks(prevSmoothed, raw) : null;
+            // Use higher alpha when FPS drops so the skeleton stays snappy without trailing behind.
+            const adaptiveAlpha = dtMs > 90 ? 0.9 : 0.72;
+            const smoothed = raw ? smoothLandmarks(prevSmoothed, raw, adaptiveAlpha) : null;
             prevSmoothed = smoothed;
 
             const framing = evaluateFraming(smoothed);
             if (framing.ready) {
-              framedOnce = true;
+              if (!framedOnce) {
+                framedOnce = true;
+                setIsFramed(true);
+              }
               noPoseSinceMs = null;
-              setIsFramed(true);
             } else {
               if (noPoseSinceMs === null) {
                 noPoseSinceMs = frameMs;
               } else if (frameMs - noPoseSinceMs >= NO_POSE_FALLBACK_TIMEOUT_MS) {
                 setShowEmergencyButton(true);
               }
-              setFramingHint(framing.message);
             }
 
             let nextSnap = engine.getSnapshot();
             if (framedOnce) {
               nextSnap = engine.update(smoothed, frameMs);
-              setSnapshot(nextSnap);
               onActiveMotionRef.current(nextSnap.isMoving);
             } else {
               onActiveMotionRef.current(false);
@@ -143,11 +165,29 @@ export function CameraMissionView({
               );
             }
 
+            fpsFrameCount += 1;
+            if (frameMs - fpsWindowStart >= 1000) {
+              const measuredFps = Math.round((fpsFrameCount * 1000) / (frameMs - fpsWindowStart));
+              setLiveFps(measuredFps);
+              fpsFrameCount = 0;
+              fpsWindowStart = frameMs;
+            }
+
             if (nextSnap.completed && !completedRef.current) {
               completedRef.current = true;
+              setSnapshot(nextSnap);
               onActiveMotionRef.current(false);
               onCompleteRef.current();
               return;
+            }
+
+            // Throttle React DOM updates to ~7 Hz so mobile WebView keeps maximum FPS for pose inference.
+            if (frameMs - lastUiSyncMs >= 140) {
+              lastUiSyncMs = frameMs;
+              if (!framedOnce) {
+                setFramingHint(framing.message);
+              }
+              setSnapshot(nextSnap);
             }
           }
           rafId = window.requestAnimationFrame(tick);
@@ -192,7 +232,14 @@ export function CameraMissionView({
     >
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 py-2">
         <header className="flex items-center justify-between gap-2">
-          <span className="tabular-nums text-sm font-extrabold opacity-85">{liveClock}</span>
+          <div className="flex items-center gap-2">
+            <span className="tabular-nums text-sm font-extrabold opacity-85">{liveClock}</span>
+            {liveFps !== null && (
+              <span className="tabular-nums rounded-lg border border-[var(--mw-border-subtle)] bg-[var(--mw-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--mw-text-secondary)]">
+                {liveFps} FPS
+              </span>
+            )}
+          </div>
           <span className="text-lg font-extrabold tracking-tight text-[var(--mw-sky-strong)]">
             MoveWake
           </span>
@@ -223,8 +270,8 @@ export function CameraMissionView({
             ref={videoRef}
             playsInline
             muted
-            width={640}
-            height={480}
+            width={320}
+            height={240}
             className="h-full w-full -scale-x-100 object-cover"
           />
           <canvas
@@ -234,7 +281,7 @@ export function CameraMissionView({
           />
 
           <div className="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-2 px-4">
-            <div className="min-w-28 rounded-3xl border border-white/15 bg-[#0B0F19]/88 px-6 py-3.5 text-center backdrop-blur-sm">
+            <div className="min-w-28 rounded-3xl border border-white/15 bg-[#0B0F19]/92 px-6 py-3.5 text-center">
               <p className="tabular-nums text-5xl leading-none font-extrabold text-[var(--mw-sun-bright)]">
                 {badgePrimary}
               </p>

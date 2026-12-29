@@ -30,6 +30,9 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
     let rafId = 0;
     let stream: MediaStream | null = null;
     let prevSmoothed: PoseLandmark[] | null = null;
+    let lastVideoTime = -1;
+    let lastDetectMs = 0;
+    let lastUiSyncMs = 0;
 
     async function boot() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -41,7 +44,12 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          video: {
+            facingMode: 'user',
+            width: { ideal: 320, max: 480 },
+            height: { ideal: 240, max: 360 },
+            frameRate: { ideal: 24, max: 30 },
+          },
           audio: false,
         });
         if (cancelled) {
@@ -68,16 +76,25 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
           if (cancelled) return;
           const v = videoRef.current;
           const c = canvasRef.current;
-          if (v && c && v.readyState >= 2) {
-            if (c.width !== v.videoWidth || c.height !== v.videoHeight) {
-              c.width = v.videoWidth || 640;
-              c.height = v.videoHeight || 480;
+          if (v && c && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+            lastVideoTime = v.currentTime;
+            const dtMs = lastDetectMs > 0 ? nowMs - lastDetectMs : 33;
+            lastDetectMs = nowMs;
+
+            const targetW = v.videoWidth || 320;
+            const targetH = v.videoHeight || 240;
+            if (c.width !== targetW || c.height !== targetH) {
+              c.width = targetW;
+              c.height = targetH;
             }
             const raw = detector.detect(v, nowMs);
-            const smoothed = raw ? smoothLandmarks(prevSmoothed, raw) : null;
+            const smoothed = raw ? smoothLandmarks(prevSmoothed, raw, dtMs > 90 ? 0.9 : 0.72) : null;
             prevSmoothed = smoothed;
             const nextFraming = evaluateFraming(smoothed);
-            setFraming(nextFraming);
+            if (nowMs - lastUiSyncMs >= 160) {
+              lastUiSyncMs = nowMs;
+              setFraming(nextFraming);
+            }
             const ctx = c.getContext('2d');
             if (ctx) {
               renderSkeletonOverlay(
@@ -173,8 +190,8 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
                 ref={videoRef}
                 playsInline
                 muted
-                width={640}
-                height={480}
+                width={320}
+                height={240}
                 className="h-full w-full -scale-x-100 object-cover"
               />
               <canvas

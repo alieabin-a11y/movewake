@@ -51,7 +51,7 @@ export function getTorsoCenter(landmarks: readonly PoseLandmark[]): { x: number;
 export function smoothLandmarks(
   previous: readonly PoseLandmark[] | null,
   current: readonly PoseLandmark[],
-  alpha = 0.45,
+  alpha = 0.72,
 ): PoseLandmark[] {
   if (!previous || previous.length !== current.length) {
     return current.map((p) => ({ ...p }));

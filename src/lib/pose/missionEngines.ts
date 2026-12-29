@@ -28,12 +28,12 @@ const DANCE_TRACKED_JOINTS = [
   LANDMARK.RIGHT_SHOULDER,
 ] as const;
 
-export const DANCE_ACTIVE_ENERGY_THRESHOLD = 55;
-const DANCE_SAMPLE_WINDOW_MS = 160;
-const DANCE_ARM_MIN_SPEED = 1.35;
-const DANCE_SHOULDER_MIN_SPEED = 0.35;
-const DANCE_VELOCITY_DEADZONE = 1.2;
-const DANCE_VELOCITY_MAX_SPAN = 3.5;
+export const DANCE_ACTIVE_ENERGY_THRESHOLD = 45;
+const DANCE_SAMPLE_WINDOW_MS = 140;
+const DANCE_ARM_MIN_SPEED = 0.95;
+const DANCE_SHOULDER_MIN_SPEED = 0.28;
+const DANCE_VELOCITY_DEADZONE = 0.85;
+const DANCE_VELOCITY_MAX_SPAN = 2.6;
 
 export class DanceMissionEngine implements MissionEngine {
   private readonly targetSeconds: number;
@@ -42,6 +42,7 @@ export class DanceMissionEngine implements MissionEngine {
   private anchorShoulderY: number | null = null;
   private anchorTimestampMs: number | null = null;
   private lastTickTimestampMs: number | null = null;
+  private lastWindowMs = DANCE_SAMPLE_WINDOW_MS;
   private smoothedEnergy = 0;
   private lastActiveAtMs = -Infinity;
   private completed = false;
@@ -63,7 +64,7 @@ export class DanceMissionEngine implements MissionEngine {
       this.hasPose = false;
       this.isMoving = false;
       this.oneHandOnly = false;
-      this.smoothedEnergy = Math.max(0, this.smoothedEnergy * 0.5);
+      this.smoothedEnergy = Math.max(0, this.smoothedEnergy * 0.55);
       this.anchorRelative = null;
       this.anchorShoulderY = null;
       this.anchorTimestampMs = null;
@@ -78,7 +79,7 @@ export class DanceMissionEngine implements MissionEngine {
 
     for (const idx of DANCE_TRACKED_JOINTS) {
       const lm = landmarks[idx];
-      if (isVisible(lm, 0.4)) {
+      if (isVisible(lm, 0.35)) {
         currentRelative.set(idx, {
           rx: (lm!.x - center.x) / shoulderWidth,
           ry: (lm!.y - center.y) / shoulderWidth,
@@ -89,11 +90,11 @@ export class DanceMissionEngine implements MissionEngine {
     const ls = landmarks[LANDMARK.LEFT_SHOULDER];
     const rs = landmarks[LANDMARK.RIGHT_SHOULDER];
     const currentShoulderY =
-      isVisible(ls, 0.4) && isVisible(rs, 0.4) ? (ls!.y + rs!.y) / 2 : null;
+      isVisible(ls, 0.35) && isVisible(rs, 0.35) ? (ls!.y + rs!.y) / 2 : null;
 
     const tickDtSec =
       this.lastTickTimestampMs !== null
-        ? Math.max(0, Math.min(0.5, (timestampMs - this.lastTickTimestampMs) / 1000))
+        ? Math.max(0, Math.min(0.6, (timestampMs - this.lastTickTimestampMs) / 1000))
         : 0;
     this.lastTickTimestampMs = timestampMs;
 
@@ -106,7 +107,8 @@ export class DanceMissionEngine implements MissionEngine {
 
     const windowMs = timestampMs - this.anchorTimestampMs;
     if (windowMs >= DANCE_SAMPLE_WINDOW_MS) {
-      const windowSec = Math.max(0.12, Math.min(0.6, windowMs / 1000));
+      this.lastWindowMs = Math.min(600, windowMs);
+      const windowSec = Math.max(0.1, Math.min(0.6, windowMs / 1000));
       const speedOf = (idx: number): number => {
         const curr = currentRelative.get(idx);
         const prev = this.anchorRelative?.get(idx);
@@ -119,11 +121,13 @@ export class DanceMissionEngine implements MissionEngine {
       const rwSpeed = speedOf(LANDMARK.RIGHT_WRIST);
       const reSpeed = speedOf(LANDMARK.RIGHT_ELBOW);
 
-      const leftArmActive = lwSpeed > DANCE_ARM_MIN_SPEED || leSpeed > DANCE_ARM_MIN_SPEED;
-      const rightArmActive = rwSpeed > DANCE_ARM_MIN_SPEED || reSpeed > DANCE_ARM_MIN_SPEED;
+      const leftPeak = Math.max(lwSpeed, leSpeed);
+      const rightPeak = Math.max(rwSpeed, reSpeed);
+      const leftArmActive = leftPeak > DANCE_ARM_MIN_SPEED;
+      const rightArmActive = rightPeak > DANCE_ARM_MIN_SPEED;
 
       const armActiveCount = [lwSpeed, leSpeed, rwSpeed, reSpeed].filter(
-        (s) => s > DANCE_ARM_MIN_SPEED,
+        (s) => s > DANCE_ARM_MIN_SPEED * 0.85,
       ).length;
 
       const shoulderBounceSpeed =
@@ -132,14 +136,14 @@ export class DanceMissionEngine implements MissionEngine {
           : 0;
       const bodyBounceActive = shoulderBounceSpeed > DANCE_SHOULDER_MIN_SPEED;
 
-      this.oneHandOnly = (leftArmActive !== rightArmActive) && !bodyBounceActive;
+      this.oneHandOnly = leftArmActive !== rightArmActive && !bodyBounceActive;
 
-      // Require BOTH left & right arms moving plus at least 3 active arm joints (or body bounce).
+      // Require BOTH left & right arms moving (or body bounce with both sides) so 1-hand waving is rejected.
       const qualifiesAsDance =
-        leftArmActive && rightArmActive && (armActiveCount >= 3 || bodyBounceActive);
+        leftArmActive && rightArmActive && (armActiveCount >= 2 || bodyBounceActive);
 
       const combinedVelocity = qualifiesAsDance
-        ? (lwSpeed + leSpeed + rwSpeed + reSpeed) / 4 + shoulderBounceSpeed * 0.6
+        ? (leftPeak + rightPeak) / 2 + shoulderBounceSpeed * 0.7
         : 0;
 
       const normalizedEnergy = Math.min(
@@ -148,7 +152,7 @@ export class DanceMissionEngine implements MissionEngine {
       );
       this.smoothedEnergy =
         normalizedEnergy > this.smoothedEnergy
-          ? this.smoothedEnergy * 0.4 + normalizedEnergy * 0.6
+          ? this.smoothedEnergy * 0.3 + normalizedEnergy * 0.7
           : this.smoothedEnergy * 0.55 + normalizedEnergy * 0.45;
 
       this.anchorRelative = currentRelative;
@@ -161,8 +165,10 @@ export class DanceMissionEngine implements MissionEngine {
       this.lastActiveAtMs = timestampMs;
     }
 
-    const withinGrace = timestampMs - this.lastActiveAtMs <= 180;
-    this.isMoving = movingNow || (withinGrace && this.smoothedEnergy >= 42);
+    // Scale grace window to mobile frame interval so slower devices do not drop active dancing between frames.
+    const adaptiveGraceMs = Math.max(450, this.lastWindowMs * 1.6);
+    const withinGrace = timestampMs - this.lastActiveAtMs <= adaptiveGraceMs;
+    this.isMoving = movingNow || (withinGrace && this.smoothedEnergy >= 30);
 
     if (this.isMoving && tickDtSec > 0) {
       this.remainingSeconds = Math.max(0, this.remainingSeconds - tickDtSec);

@@ -25,9 +25,9 @@ async function createPoseLandmarker(onProgress?: (percent: number, label: string
       },
       runningMode: 'VIDEO',
       numPoses: 1,
-      minPoseDetectionConfidence: 0.45,
-      minPosePresenceConfidence: 0.45,
-      minTrackingConfidence: 0.45,
+      minPoseDetectionConfidence: 0.35,
+      minPosePresenceConfidence: 0.35,
+      minTrackingConfidence: 0.35,
     });
     onProgress?.(100, 'Deteksi pose siap.');
     return gpuLandmarker;
@@ -40,9 +40,9 @@ async function createPoseLandmarker(onProgress?: (percent: number, label: string
       },
       runningMode: 'VIDEO',
       numPoses: 1,
-      minPoseDetectionConfidence: 0.45,
-      minPosePresenceConfidence: 0.45,
-      minTrackingConfidence: 0.45,
+      minPoseDetectionConfidence: 0.35,
+      minPosePresenceConfidence: 0.35,
+      minTrackingConfidence: 0.35,
     });
     onProgress?.(100, 'Deteksi pose siap.');
     return cpuLandmarker;
