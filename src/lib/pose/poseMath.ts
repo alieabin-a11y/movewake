@@ -89,11 +89,22 @@ export function evaluateFraming(landmarks: readonly PoseLandmark[] | null): Fram
   }
 
   const width = distance2D(ls!, rs!);
-  if (width > 0.72) {
+  if (width > 0.62) {
     return {
       ready: false,
       reason: 'too_close',
-      message: 'Terlalu dekat nih. Mundur selangkah biar tangan bebas gerak.',
+      message: 'Terlalu dekat dengan kamera! Mundur 1 sampai 2 meter biar badan sampai pinggang terlihat.',
+    };
+  }
+
+  const hasHipInFrame =
+    (isVisible(landmarks[LANDMARK.LEFT_HIP], 0.45) && landmarks[LANDMARK.LEFT_HIP]!.y <= 0.98) ||
+    (isVisible(landmarks[LANDMARK.RIGHT_HIP], 0.45) && landmarks[LANDMARK.RIGHT_HIP]!.y <= 0.98);
+  if (!hasHipInFrame) {
+    return {
+      ready: false,
+      reason: 'too_close',
+      message: 'Mundur dikit lagi dong sampai pinggang kelihatan biar deteksi skeleton akurat!',
     };
   }
 

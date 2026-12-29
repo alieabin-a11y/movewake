@@ -18,6 +18,7 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
   const [loadingProgress, setLoadingProgress] = useState(15);
   const [loadingLabel, setLoadingLabel] = useState('Membuka kamera depan...');
   const [ready, setReady] = useState(false);
+  const [liveFps, setLiveFps] = useState<number | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [framing, setFraming] = useState<FramingStatus>({
     ready: false,
@@ -35,6 +36,8 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
     let lastVideoTime = -1;
     let lastRenderMs = 0;
     let lastUiSyncMs = 0;
+    let fpsFrameCount = 0;
+    let fpsWindowStart = performance.now();
 
     // Offscreen 256x192 canvas keeps MediaPipe inference fast while visible video stays sharp.
     const inferCanvas = document.createElement('canvas');
@@ -109,6 +112,12 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
               targetLandmarks = raw ? smoothLandmarks(targetLandmarks, raw, 0.78) : null;
               const nextFraming = evaluateFraming(targetLandmarks);
               currentMood = nextFraming.ready ? 'active' : 'warning';
+              fpsFrameCount += 1;
+              if (nowMs - fpsWindowStart >= 1000) {
+                setLiveFps(Math.round((fpsFrameCount * 1000) / (nowMs - fpsWindowStart)));
+                fpsFrameCount = 0;
+                fpsWindowStart = nowMs;
+              }
               if (nowMs - lastUiSyncMs >= 160) {
                 lastUiSyncMs = nowMs;
                 setFraming(nextFraming);
@@ -185,7 +194,14 @@ export function CameraCheckScreen({ onBack, onProceedToStandby }: CameraCheckScr
             <span>Kembali</span>
           </button>
 
-          <h1 className="text-base font-extrabold">Cek Posisi Kamera</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-base font-extrabold">Cek Posisi Kamera</h1>
+            {liveFps !== null && (
+              <span className="tabular-nums rounded-lg border border-[var(--mw-border-subtle)] bg-[var(--mw-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--mw-text-secondary)]">
+                {liveFps} FPS
+              </span>
+            )}
+          </div>
 
           <button
             type="button"

@@ -5,6 +5,13 @@ const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm';
 const POSE_LITE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const POSE_FULL_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+
+function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
 
 export interface PoseDetectorHandle {
   detect(source: HTMLVideoElement | HTMLCanvasElement, timestampMs: number): PoseLandmark[] | null;
@@ -15,12 +22,13 @@ let cachedLandmarkerPromise: Promise<PoseLandmarker> | null = null;
 async function createPoseLandmarker(onProgress?: (percent: number, label: string) => void): Promise<PoseLandmarker> {
   onProgress?.(20, 'Menyiapkan mesin MediaPipe WebAssembly...');
   const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
+  const modelUrl = isMobileDevice() ? POSE_LITE_MODEL_URL : POSE_FULL_MODEL_URL;
   onProgress?.(60, 'Memuat model deteksi pose tubuh...');
 
   try {
     const gpuLandmarker = await PoseLandmarker.createFromOptions(vision, {
       baseOptions: {
-        modelAssetPath: POSE_LITE_MODEL_URL,
+        modelAssetPath: modelUrl,
         delegate: 'GPU',
       },
       runningMode: 'VIDEO',
