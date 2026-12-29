@@ -1,0 +1,48 @@
+# Implementation Plan: MoveWake MVP
+
+## Phase 1: Project Scaffolding, PWA Setup & Design System
+- [ ] Task: Scaffold proyek React 19 + Vite + TypeScript + Tailwind CSS v4 + Vitest + PWA
+    - [ ] Inisialisasi `package.json`, `vite.config.ts` (dengan `vite-plugin-pwa` & runtime caching CDN MediaPipe), `tsconfig.json` (strict), ESLint, dan setup Vitest + React Testing Library (`jsdom`)
+    - [ ] Verifikasi perintah `npm run typecheck`, `npm run lint`, `CI=true npm test`, dan `npm run build` berjalan bersih
+- [ ] Task: Bangun fondasi Design Tokens (*Dawn Dark*) & komponen dasar UI (`UI/UX Pro Max` + `Anti-Slop`)
+    - [ ] Tulis tes unit/komponen untuk komponen dasar (tombol aksesibel `>= 44×44px`, toggle alarm, ikon `MoveWakeSun` SVG)
+    - [ ] Implementasikan CSS variables *Dawn Dark* (`#0B0F19`, Sky Blue, Solar Sun, Emerald, Coral), font `tabular-nums`, utilitas `prefers-reduced-motion`, dan komponen dasar UI
+- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+
+## Phase 2: Alarm Data Layer, Scheduler & Hybrid Audio Engine
+- [ ] Task: Implementasi skema data `Alarm`, repositori `localStorage`, dan kalkulator *Next Alarm Countdown* + Scheduler
+    - [ ] Tulis tes unit untuk validasi/CRUD `localStorage`, perhitungan hitung mundur lintas hari/minggu, dan pemicu scheduler anti-duplikasi menit
+    - [ ] Implementasikan modul `alarmStorage.ts` dan `alarmScheduler.ts` hingga seluruh tes lulus
+- [ ] Task: Implementasi repositori Pustaka Audio Kustom berbasis **IndexedDB**
+    - [ ] Tulis tes unit untuk simpan, baca daftar, hapus, validasi tipe `audio/*`, dan batas ukuran `<= 15 MB` (dengan mock/in-memory IndexedDB)
+    - [ ] Implementasikan modul `customAudioStore.ts` untuk penyimpanan file lokal HP/folder *Download* secara offline
+- [ ] Task: Implementasi **Audio Engine** (8 Variasi Nada Sintetis Web Audio + Playback Audio Kustom + Fade-in 5s + Smart Ducking)
+    - [ ] Tulis tes unit untuk 8 preset nada bawaan, kurva *fade-in* 5 detik, transisi *Smart Audio Ducking* (active vs paused), fallback otomatis ke *Sunrise Chime* saat file kustom gagal, dan bunyi selebrasi
+    - [ ] Implementasikan `alarmAudioEngine.ts` (Web Audio `OscillatorNode`/`GainNode` + `HTMLAudioElement`/`AudioBuffer` terhubung ke master `GainNode`)
+- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+
+## Phase 3: Pose-Tracking Core, 4 Mission Engines & Emergency Fallback
+- [ ] Task: Implementasi modul logika murni **Framing Detector** & **4 Misi Gerakan** (Dance, Squat, Jumping Jack, Ikuti Pose Target)
+    - [ ] Tulis tes unit menggunakan data landmark pose sintetis untuk: deteksi framing tubuh atas, *Dance* velocity + auto-pause, *Squat* rep counter dengan hysteresis, *Jumping Jack* counter dengan hysteresis, dan 5 pose target (*Hands Up*, *T-Pose*, *Right Up*, *Left Up*, *Hands on Hips*) dengan durasi tahan `1,5 detik`
+    - [ ] Implementasikan modul `poseMath.ts`, `framingDetector.ts`, dan keempat engine misi (`danceMission.ts`, `squatMission.ts`, `jumpingJackMission.ts`, `poseTargetMission.ts`)
+- [ ] Task: Implementasi layanan **MediaPipe `PoseLandmarker`** & **Dynamic Skeleton Canvas Renderer**
+    - [ ] Tulis tes unit untuk state loader MediaPipe (loading progress, error/retry, cleanup stream) dan pemetaan warna skeleton dinamis (Sky Blue / Emerald-Gold / Coral)
+    - [ ] Implementasikan `poseLandmarkerService.ts` (CDN resmi `@mediapipe/tasks-vision` + caching PWA) dan `skeletonRenderer.ts` (mirrored canvas)
+- [ ] Task: Implementasi logika **Mode Darurat Non-Kamera** (3 Soal Matematika + Tap Urutan Angka 1–9) & timer 10 detik no-pose
+    - [ ] Tulis tes unit untuk generator 3 soal matematika, validasi urutan angka 1–9 acak, dan pemicu otomatis setelah 10 detik pose tidak terdeteksi
+    - [ ] Implementasikan `emergencyFallback.ts`
+- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
+
+## Phase 4: Full UI Flows, Standby Mode, Camera Challenge & Polish
+- [ ] Task: Bangun **Dashboard Alarm**, Modal CRUD Alarm + **Pustaka Audio**, dan Drawer **Tes Alarm Cepat**
+    - [ ] Tulis tes komponen untuk kartu countdown, daftar alarm + toggle, form tambah/edit/hapus alarm (4 misi + target kustom + 8 nada & unggah audio lokal), dan drawer *Tes Alarm*
+    - [ ] Implementasikan `Dashboard.tsx`, `AlarmFormModal.tsx`, `AudioPickerPanel.tsx`, dan `TestAlarmModal.tsx` dengan microcopy *UX Writing* playful Bahasa Indonesia
+- [ ] Task: Bangun layar **Cek Posisi Kamera** & **Mode Standby / Jam Meja Tidur (Wake Lock)**
+    - [ ] Tulis tes komponen untuk pratinjau framing kamera, integrasi *Screen Wake Lock API* (beserta fallback browser tak mendukung), dan pra-aktivasi audio
+    - [ ] Implementasikan `CameraCheckScreen.tsx` dan `StandbyScreen.tsx`
+- [ ] Task: Bangun alur fullscreen **Alarm Berbunyi → Tantangan Kamera → Mode Darurat → Selebrasi**
+    - [ ] Tulis tes integrasi komponen untuk transisi *Ringing Prompt* → *Camera Mission* (dengan badge timer kontras tinggi, status ducking, & pemicu darurat 10s) → *Emergency Fallback* → *Celebration Screen* serta pembersihan kamera/audio saat selesai
+    - [ ] Implementasikan `AlarmFlow.tsx`, `RingingPrompt.tsx`, `CameraMissionView.tsx`, `EmergencyFallbackView.tsx`, dan `CelebrationView.tsx`
+- [ ] Task: Audit Akhir (`Anti-Slop`, `UX Writing`, Aksesibilitas WCAG AA, Coverage `>80%` & Production Build)
+    - [ ] Lakukan verifikasi menyeluruh kontras, target sentuh `>= 44×44px`, layout mobile (`375px`) hingga desktop, keyboard focus, pembersihan komentar, `CI=true npm run test:coverage`, `npm run lint`, `npm run typecheck`, dan `npm run build`
+- [ ] Task: Phase Verification & Checkpoint (Refer to workflow.md)
