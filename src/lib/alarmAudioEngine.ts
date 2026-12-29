@@ -150,10 +150,15 @@ export class AlarmAudioEngine {
     return { usedFallback: false, soundId: preset.id };
   }
 
-  async previewSound(soundId: string, durationMs = 4500): Promise<StartAlarmResult> {
+  async previewSound(
+    soundId: string,
+    durationMs = 4500,
+    onEnded?: () => void,
+  ): Promise<StartAlarmResult> {
     const result = await this.startAlarm(soundId, { skipFadeIn: true });
     this.previewTimeoutId = setTimeout(() => {
       this.stop();
+      onEnded?.();
     }, durationMs);
     return result;
   }

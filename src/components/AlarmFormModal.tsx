@@ -175,7 +175,7 @@ export function AlarmFormModal({
                 id={labelInputId}
                 type="text"
                 maxLength={48}
-                placeholder="Contoh: Kerja, Kuliah, Lari Pagi"
+                placeholder="Misal: Kerja, Kuliah, Lari"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 className="min-h-14 w-full rounded-2xl border border-[var(--mw-border-control)] bg-[var(--mw-bg)] px-4 text-base font-semibold text-[var(--mw-text-primary)] placeholder:text-[var(--mw-text-muted)]"
@@ -285,7 +285,10 @@ export function AlarmFormModal({
               customTracks={customTracks}
               onSelectSound={setSoundId}
               onUploadFile={onUploadAudio}
-              onDeleteCustomTrack={onDeleteCustomAudio}
+              onDeleteCustomTrack={async (id) => {
+                await onDeleteCustomAudio(id);
+                setSoundId((current) => (current === id ? DEFAULT_SOUND_ID : current));
+              }}
               onPreviewSound={onPreviewSound}
               onStopPreview={onStopPreview}
               previewingSoundId={previewingSoundId}

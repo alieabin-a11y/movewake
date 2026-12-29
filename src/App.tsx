@@ -76,7 +76,9 @@ export function App() {
 
   const handlePreviewSound = useCallback(async (soundId: string) => {
     setPreviewingSoundId(soundId);
-    await sharedAlarmAudioEngine.previewSound(soundId, 4500);
+    await sharedAlarmAudioEngine.previewSound(soundId, 4500, () => {
+      setPreviewingSoundId((current) => (current === soundId ? null : current));
+    });
   }, []);
 
   const handleUploadAudio = useCallback(async (file: File) => {
