@@ -1,4 +1,4 @@
-import { Camera, Moon, Play, Plus, SlidersHorizontal, Volume2 } from 'lucide-react';
+import { Camera, CheckCircle2, Moon, Play, Plus, ShieldAlert, SlidersHorizontal, Volume2 } from 'lucide-react';
 import type { Alarm, CustomAudioTrackMeta } from '../types/alarm';
 import {
   formatCountdown,
@@ -7,6 +7,7 @@ import {
 } from '../lib/alarmScheduler';
 import { getBuiltinSoundById } from '../lib/builtinSounds';
 import { formatMissionSummary } from '../lib/missionMeta';
+import type { NativePermissionsStatus } from '../lib/nativeAlarmBridge';
 import { AlarmToggle } from './ui/AlarmToggle';
 import { Button } from './ui/Button';
 import { MissionIcon } from './ui/MissionIcon';
@@ -16,6 +17,9 @@ export interface DashboardProps {
   alarms: readonly Alarm[];
   customTracks: readonly CustomAudioTrackMeta[];
   now: Date;
+  nativePermissions?: NativePermissionsStatus | null;
+  onRequestNativePermissions?: () => void;
+  onOpenExactAlarmSettings?: () => void;
   onAddAlarm: () => void;
   onEditAlarm: (alarm: Alarm) => void;
   onToggleAlarm: (alarmId: string, enabled: boolean) => void;
@@ -36,6 +40,9 @@ export function Dashboard({
   alarms,
   customTracks,
   now,
+  nativePermissions,
+  onRequestNativePermissions,
+  onOpenExactAlarmSettings,
   onAddAlarm,
   onEditAlarm,
   onToggleAlarm,
@@ -45,6 +52,11 @@ export function Dashboard({
 }: DashboardProps) {
   const nextOccurrence = getNextAlarmOccurrence(alarms, now);
   const liveClock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const allNativePermsGranted =
+    nativePermissions &&
+    nativePermissions.exactAlarmGranted &&
+    nativePermissions.cameraGranted &&
+    nativePermissions.notificationGranted;
 
   return (
     <div className="safe-top safe-bottom min-h-dvh bg-[var(--mw-bg)] px-4 text-[var(--mw-text-primary)]">
@@ -70,6 +82,51 @@ export function Dashboard({
         </header>
 
         <main className="space-y-6">
+          {nativePermissions && (
+            <section
+              aria-label="Status izin alarm Android"
+              className={`rounded-2xl border p-4 ${
+                allNativePermsGranted
+                  ? 'border-[var(--mw-emerald)]/40 bg-[#0B2A20] text-[#D1FAE5]'
+                  : 'border-[var(--mw-sun)]/60 bg-[var(--mw-surface)] text-[var(--mw-text-primary)]'
+              }`}
+            >
+              {allNativePermsGranted ? (
+                <div className="flex items-center gap-2.5 text-xs font-bold">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--mw-emerald)]" aria-hidden="true" />
+                  <span>
+                    Alarm latar belakang Android aktif. Alarm tetap bunyi dan menyalakan layar meski HP terkunci.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mw-sun)]" aria-hidden="true" />
+                    <div>
+                      <p className="text-sm font-extrabold">Aktifkan Izin Alarm Android</p>
+                      <p className="mt-0.5 text-xs text-[var(--mw-text-secondary)]">
+                        Agar alarm bisa berbunyi otomatis saat layar mati atau aplikasi ditutup, aktifkan izin berikut.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(!nativePermissions.cameraGranted || !nativePermissions.notificationGranted) &&
+                      onRequestNativePermissions && (
+                        <Button variant="primary" onClick={onRequestNativePermissions}>
+                          Izinkan Kamera &amp; Notifikasi
+                        </Button>
+                      )}
+                    {!nativePermissions.exactAlarmGranted && onOpenExactAlarmSettings && (
+                      <Button variant="sky" onClick={onOpenExactAlarmSettings}>
+                        Buka Izin Exact Alarm
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
           <section
             aria-label="Hitung mundur alarm berikutnya"
             className="rounded-3xl bg-[var(--mw-sky)] p-5 text-[var(--mw-sky-ink)] sm:p-6"

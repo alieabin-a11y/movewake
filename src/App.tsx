@@ -16,6 +16,10 @@ import {
 } from './lib/alarmStorage';
 import { DEFAULT_SOUND_ID } from './lib/builtinSounds';
 import { defaultCustomAudioStore } from './lib/customAudioStore';
+import {
+  nativeAlarmBridge,
+  type NativePermissionsStatus,
+} from './lib/nativeAlarmBridge';
 
 type ActiveScreen = 'dashboard' | 'camera_check' | 'standby' | 'alarm_flow';
 
@@ -32,8 +36,35 @@ export function App() {
 
   const [activeAlarm, setActiveAlarm] = useState<Alarm | null>(null);
   const [startInFallback, setStartInFallback] = useState(false);
+  const [nativePerms, setNativePerms] = useState<NativePermissionsStatus | null>(null);
 
   const triggeredKeysRef = useRef<Set<string>>(new Set());
+  const alarmsRef = useRef<Alarm[]>(alarms);
+  useEffect(() => {
+    alarmsRef.current = alarms;
+  }, [alarms]);
+
+  const refreshNativePermissions = useCallback(async () => {
+    const status = await nativeAlarmBridge.checkPermissions();
+    setNativePerms(status);
+  }, []);
+
+  const triggerAlarmById = useCallback((alarmId: string) => {
+    const match = alarmsRef.current.find((item) => item.id === alarmId) ?? alarmsRef.current[0];
+    if (!match) return;
+    setFormOpen(false);
+    setTestModalOpen(false);
+    setPreviewingSoundId(null);
+    setStartInFallback(false);
+    setActiveAlarm(match);
+    setScreen('alarm_flow');
+
+    if (match.repeatDays.length === 0) {
+      setAlarms((prev) =>
+        saveAlarms(prev.map((item) => (item.id === match.id ? { ...item, enabled: false } : item))),
+      );
+    }
+  }, []);
 
   useEffect(() => {
     void defaultCustomAudioStore
@@ -41,6 +72,39 @@ export function App() {
       .then((tracks) => setCustomTracks(tracks))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!nativeAlarmBridge.isNativeAndroid()) return;
+    void nativeAlarmBridge.syncAlarms(alarms);
+  }, [alarms]);
+
+  useEffect(() => {
+    if (!nativeAlarmBridge.isNativeAndroid()) return;
+
+    void refreshNativePermissions();
+    void nativeAlarmBridge.consumePendingTriggeredAlarmId().then((alarmId) => {
+      if (alarmId) triggerAlarmById(alarmId);
+    });
+
+    let unsub: (() => void) | null = null;
+    void nativeAlarmBridge.subscribeTriggered((alarmId) => {
+      triggerAlarmById(alarmId);
+    }).then((cleanup) => {
+      unsub = cleanup;
+    });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNativePermissions();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      unsub?.();
+    };
+  }, [refreshNativePermissions, triggerAlarmById]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -152,6 +216,8 @@ export function App() {
   }, []);
 
   const handleStartAlarmSound = useCallback(async (soundId: string) => {
+    // Hand off from Android foreground service alarm sound to WebView AudioEngine for smart ducking.
+    void nativeAlarmBridge.stopNativeRinging();
     try {
       await sharedAlarmAudioEngine.startAlarm(soundId);
     } catch {
@@ -165,6 +231,7 @@ export function App() {
 
   const handleStopAlarmSound = useCallback(() => {
     sharedAlarmAudioEngine.stop();
+    void nativeAlarmBridge.stopNativeRinging();
   }, []);
 
   const handlePlayCelebration = useCallback(async () => {
@@ -217,6 +284,12 @@ export function App() {
         alarms={alarms}
         customTracks={customTracks}
         now={now}
+        nativePermissions={nativePerms}
+        onRequestNativePermissions={async () => {
+          await nativeAlarmBridge.requestAppPermissions();
+          window.setTimeout(() => void refreshNativePermissions(), 600);
+        }}
+        onOpenExactAlarmSettings={() => void nativeAlarmBridge.openExactAlarmSettings()}
         onAddAlarm={() => {
           setEditingAlarm(null);
           setFormOpen(true);
