@@ -260,7 +260,8 @@ export class JumpingJackMissionEngine implements MissionEngine {
     this.targetReps = Math.max(1, targetReps);
   }
 
-  update(landmarks: readonly PoseLandmark[] | null): MissionProgressSnapshot {
+  update(landmarks: readonly PoseLandmark[] | null, _timestampMs = 0): MissionProgressSnapshot {
+    void _timestampMs;
     if (this.completed) return this.getSnapshot();
     if (!landmarks) {
       this.hasPose = false;
